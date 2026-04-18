@@ -1,0 +1,558 @@
+project:
+  name: Insurance Web Portal
+  version: "1.0.0"
+  description: A comprehensive insurance web portal built on microservice architecture with role-based access control for Admin, Employee, and Customer users
+  domain: insurance
+  priority: high
+  deadline: "2024-06-30"
+  stakeholders:
+    product_owner: Sarah Johnson
+    tech_lead: Michael Chen
+    team: Insurance Platform Team
+
+functional_requirements:
+  features:
+    - id: F001
+      name: User Management
+      description: Complete user lifecycle management with role-based access control
+      priority: high
+      acceptance_criteria:
+        - Admin can create, update, and delete users
+        - Support for three distinct roles: Admin, Employee, Customer
+        - Users can view and manage their own profile information
+        - Role-based permission enforcement across all features
+    - id: F002
+      name: Policy Management
+      description: Insurance policy creation, renewal, and cancellation workflows
+      priority: high
+      acceptance_criteria:
+        - Employees can create and manage policies
+        - Customers can view their own policies
+        - Policy renewal notifications and workflows
+        - Policy cancellation with proper approvals
+    - id: F003
+      name: Claims Processing
+      description: End-to-end claims submission and processing system
+      priority: high
+      acceptance_criteria:
+        - Customers can submit claims with documentation
+        - Employees can process and update claim status
+        - Automated claim validation and routing
+        - Claims history and status tracking
+    - id: F004
+      name: Reporting and Analytics
+      description: Business intelligence and reporting capabilities
+      priority: medium
+      acceptance_criteria:
+        - Generate claims, policy, and user reports
+        - Revenue and performance analytics
+        - Exportable reports in multiple formats
+        - Real-time dashboard views
+  api_endpoints:
+    - path: /api/users
+      method: POST
+      description: Create a new user account
+      request_body:
+        email: string
+        password: string
+        full_name: string
+        role: string
+        phone: string
+      response:
+        user_id: string
+        email: string
+        full_name: string
+        role: string
+        created_at: string
+    - path: /api/users/{id}
+      method: GET
+      description: Retrieve user details by ID
+      request_body: {}
+      response:
+        user_id: string
+        email: string
+        full_name: string
+        role: string
+        last_login: string
+    - path: /api/policies
+      method: POST
+      description: Create a new insurance policy
+      request_body:
+        customer_id: string
+        policy_type: string
+        coverage_amount: number
+        premium: number
+        start_date: string
+      response:
+        policy_id: string
+        policy_number: string
+        status: string
+        created_at: string
+    - path: /api/claims
+      method: POST
+      description: Submit a new insurance claim
+      request_body:
+        policy_id: string
+        claim_type: string
+        incident_date: string
+        description: string
+        amount_claimed: number
+      response:
+        claim_id: string
+        claim_number: string
+        status: string
+        submitted_at: string
+  business_rules:
+    - rule: Only Admin users can manage other users
+      enforcement: API gateway JWT validation and role-based access control
+    - rule: Customers can only view their own policies and claims
+      enforcement: Database-level row security and service-layer authorization
+    - rule: Claims above $10,000 require manager approval
+      enforcement: Workflow engine with approval routing
+
+non_functional_requirements:
+  performance:
+    response_time:
+      api_calls: "< 200ms"
+      page_loads: "< 2s"
+      database_queries: "< 100ms"
+    throughput: "1000 requests per second"
+    concurrent_users: 5000
+  scalability:
+    horizontal_scaling: true
+    min_instances: 2
+    max_instances: 10
+    scale_up_threshold: "70% CPU utilization"
+    scale_down_threshold: "30% CPU utilization"
+  availability:
+    uptime_sla: "99.9%"
+    rpo: "1 hour"
+    rto: "30 minutes"
+    multi_region: false
+  security:
+    authentication: JWT with OAuth 2.0
+    authorization: Role-based access control (RBAC)
+    encryption_at_rest: true
+    encryption_in_transit: true
+    security_scanning: true
+    compliance_standards:
+      - SOC 2 Type II
+      - PCI DSS
+      - GDPR
+  reliability:
+    error_rate_threshold: "< 0.1%"
+    circuit_breaker: true
+    retry_policy:
+      max_attempts: 3
+      backoff_strategy: exponential
+      initial_delay: "100ms"
+    health_checks:
+      interval: "30s"
+      timeout: "5s"
+      failure_threshold: 3
+
+data_models:
+  schemas:
+    CreateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        full_name:
+          type: string
+          minLength: 2
+        role:
+          type: string
+          enum: [admin, employee, customer]
+    UserResponse:
+      type: object
+      properties:
+        user_id:
+          type: string
+        email:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    DataProcessRequest:
+      type: object
+      properties:
+        data_type:
+          type: string
+        payload:
+          type: object
+        priority:
+          type: string
+          enum: [low, medium, high]
+  database_tables:
+    - name: users
+      type: transactional
+      columns:
+        - name: user_id
+          type: VARCHAR(36)
+          primary_key: true
+        - name: email
+          type: VARCHAR(255)
+          unique: true
+        - name: password_hash
+          type: VARCHAR(255)
+        - name: full_name
+          type: VARCHAR(255)
+        - name: role
+          type: ENUM('admin', 'employee', 'customer')
+        - name: created_at
+          type: TIMESTAMP
+        - name: updated_at
+          type: TIMESTAMP
+    - name: policies
+      type: transactional
+      columns:
+        - name: policy_id
+          type: VARCHAR(36)
+          primary_key: true
+        - name: policy_number
+          type: VARCHAR(50)
+          unique: true
+        - name: customer_id
+          type: VARCHAR(36)
+          foreign_key: users.user_id
+        - name: policy_type
+          type: VARCHAR(100)
+        - name: coverage_amount
+          type: DECIMAL(15,2)
+        - name: premium
+          type: DECIMAL(10,2)
+        - name: status
+          type: ENUM('active', 'expired', 'cancelled')
+    - name: claims
+      type: transactional
+      columns:
+        - name: claim_id
+          type: VARCHAR(36)
+          primary_key: true
+        - name: claim_number
+          type: VARCHAR(50)
+          unique: true
+        - name: policy_id
+          type: VARCHAR(36)
+          foreign_key: policies.policy_id
+        - name: claim_type
+          type: VARCHAR(100)
+        - name: amount_claimed
+          type: DECIMAL(15,2)
+        - name: status
+          type: ENUM('submitted', 'processing', 'approved', 'denied', 'paid')
+
+sample_data:
+  test_users:
+    - email: admin@insurance.com
+      password: AdminPass123!
+      full_name: System Administrator
+      age: 35
+    - email: employee@insurance.com
+      password: EmpPass123!
+      full_name: John Employee
+      age: 28
+    - email: customer@insurance.com
+      password: CustPass123!
+      full_name: Jane Customer
+      age: 42
+  test_data_payloads:
+    - data_type: policy_creation
+      payload:
+        customer_id: "cust-001"
+        policy_type: "auto"
+        coverage_amount: 50000
+        premium: 1200
+      priority: high
+    - data_type: claim_submission
+      payload:
+        policy_id: "pol-001"
+        claim_type: "accident"
+        amount_claimed: 5000
+        description: "Minor fender bender"
+      priority: medium
+  seed_data:
+    admin_user:
+      email: admin@insurance.com
+      full_name: System Administrator
+      role: admin
+      password_hash: "$2a$10$encrypted_hash"
+    default_configuration:
+      max_login_attempts: 5
+      session_timeout: 3600
+      password_policy:
+        min_length: 8
+        require_special_chars: true
+
+output_structures:
+  artifacts:
+    - name: API Documentation
+      type: OpenAPI
+      structure:
+        - paths
+        - components
+        - security
+        - info
+      description: Complete API specification with request/response schemas
+    - name: Database Schema
+      type: SQL DDL
+      structure:
+        - table_definitions
+        - indexes
+        - constraints
+        - relationships
+      description: Complete database schema with all tables and relationships
+  deliverables:
+    - type: Docker Images
+      format: container
+      location: registry.insurance-portal.com
+    - type: Kubernetes Manifests
+      format: YAML
+      location: k8s-manifests/
+    - type: API Documentation
+      format: HTML
+      location: docs.insurance-portal.com
+
+technology_stack:
+  languages:
+    primary: Java
+    version: "17"
+    secondary:
+      - name: TypeScript
+        version: "4.9"
+        purpose: frontend
+      - name: SQL
+        version: "standard"
+        purpose: database
+  frameworks:
+    backend:
+      - name: Spring Boot
+        version: "3.1"
+        purpose: microservices
+      - name: Spring Security
+        version: "6.1"
+        purpose: authentication
+    testing:
+      - name: JUnit
+        version: "5.9"
+        purpose: unit_testing
+      - name: Testcontainers
+        version: "1.18"
+        purpose: integration_testing
+  databases:
+    primary:
+      type: MySQL
+      version: "8.0"
+      purpose: transactional_data
+      port: 3306
+    cache:
+      type: Redis
+      version: "7.0"
+      purpose: session_cache
+      port: 6379
+    document_store:
+      type: PostgreSQL
+      version: "15"
+      purpose: analytics
+      port: 5432
+  message_broker:
+    type: Apache Kafka
+    version: "3.4"
+    purpose: event_streaming
+    queues:
+      - name: user-events
+        partitions: 3
+        replication_factor: 2
+      - name: policy-events
+        partitions: 6
+        replication_factor: 2
+      - name: claim-events
+        partitions: 6
+        replication_factor: 2
+  infrastructure:
+    container_orchestration:
+      platform: Kubernetes
+      version: "1.27"
+      distribution: K8s
+    service_mesh:
+      platform: Istio
+      version: "1.18"
+      features: [traffic_management, security, observability]
+    api_gateway:
+      platform: Spring Cloud Gateway
+      version: "4.0"
+      port: 8080
+    load_balancer:
+      platform: NGINX Ingress
+      version: "1.8"
+      ssl_termination: true
+
+architecture:
+  style: microservices
+  design_patterns:
+    - pattern: API Gateway
+      location: api-gateway-service
+      description: Single entry point for all client requests
+      example: Routes /api/users/* to user-service
+    - pattern: Circuit Breaker
+      location: service_communication
+      description: Prevents cascade failures between services
+      example: Claims service calling Policy service with fallback
+    - pattern: CQRS
+      location: reporting_service
+      description: Separate read and write models for analytics
+      example: Write to MySQL, read from PostgreSQL for reports
+  services:
+    - name: api-gateway-service
+      responsibility: Request routing, authentication, rate limiting
+      database: none
+      endpoints:
+        - /api/users/**
+        - /api/policies/**
+        - /api/claims/**
+        - /api/reports/**
+    - name: user-service
+      responsibility: User account and profile management
+      database: MySQL
+      endpoints:
+        - POST /api/users
+        - GET /api/users/{id}
+        - PUT /api/users/{id}
+        - DELETE /api/users/{id}
+    - name: policy-service
+      responsibility: Insurance policy lifecycle management
+      database: MySQL
+      endpoints:
+        - POST /api/policies
+        - GET /api/policies/{id}
+        - PUT /api/policies/{id}
+        - GET /api/policies/customer/{customerId}
+    - name: claims-service
+      responsibility: Claims submission and processing
+      database: MySQL
+      endpoints:
+        - POST /api/claims
+        - GET /api/claims/{id}
+        - PUT /api/claims/{id}/status
+        - GET /api/claims/customer/{customerId}
+    - name: reporting-service
+      responsibility: Analytics and business reporting
+      database: PostgreSQL
+      endpoints:
+        - GET /api/reports/claims
+        - GET /api/reports/policies
+        - GET /api/reports/revenue
+  communication:
+    synchronous:
+      protocol: HTTP/REST
+      format: JSON
+      timeout: 5000ms
+    asynchronous:
+      protocol: Kafka
+      format: Avro
+      delivery_guarantee: at_least_once
+
+monitoring:
+  metrics:
+    provider: Prometheus
+    port: 9090
+    scrape_interval: 15s
+    retention: 30d
+    custom_metrics:
+      - name: user_registrations_total
+        type: counter
+        description: Total number of user registrations
+      - name: policy_creation_duration
+        type: histogram
+        description: Time taken to create policies
+      - name: claim_processing_queue_size
+        type: gauge
+        description: Number of claims waiting for processing
+    alerts:
+      - name: HighErrorRate
+        condition: error_rate > 0.05
+        duration: 5m
+        severity: critical
+      - name: HighResponseTime
+        condition: response_time_p95 > 500ms
+        duration: 2m
+        severity: warning
+  logging:
+    provider: ELK Stack
+    log_level: INFO
+    structured_logging: true
+    log_retention: 90d
+    log_fields:
+      timestamp: ISO8601
+      level: string
+      service: string
+      trace_id: string
+      user_id: string
+      request_id: string
+    aggregation:
+      tool: Logstash
+      patterns: [grok, json]
+    visualization:
+      tool: Kibana
+      dashboards: [application_logs, error_analysis, user_activity]
+  tracing:
+    provider: Jaeger
+    sampling_rate: 0.1
+    max_traces_per_second: 1000
+    instrumentation:
+      - Spring Boot Auto-configuration
+      - OpenTelemetry Java Agent
+      - Custom span annotations
+  apm:
+    provider: New Relic
+    features:
+      - Application performance monitoring
+      - Database query analysis
+      - Error tracking and alerting
+      - User experience monitoring
+  dashboards:
+    - name: Application Overview
+      tool: Grafana
+      panels:
+        - Request rate and response time
+        - Error rate by service
+        - Database connection pool status
+        - JVM metrics
+    - name: Business Metrics
+      tool: Grafana
+      panels:
+        - Daily user registrations
+        - Policy creation trends
+        - Claims processing metrics
+        - Revenue tracking
+  health_checks:
+    endpoints:
+      - path: /actuator/health
+        method: GET
+        expected_status: 200
+        timeout: 5s
+      - path: /actuator/health/readiness
+        method: GET
+        expected_status: 200
+        timeout: 3s
+
+cloud_infrastructure:
+  provider: AWS
+  region: us-east-1
+  multi_region:
+    enabled: false
+    regions: []
+  compute:
+    kubernetes:
+      cluster_name: insurance-k8s-cluster
+      node_groups:
+        -
